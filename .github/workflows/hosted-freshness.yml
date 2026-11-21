@@ -1,6 +1,14 @@
 name: Hosted data freshness
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hosted-freshness.yml'
+      - 'scripts/verify_hosted_freshness.py'
+      - 'student_app.py'
+      - 'hosted_*.py'
+      - 'app_bundle.zip'
   schedule:
     - cron: '11 */4 * * *'
   workflow_dispatch:
@@ -14,7 +22,9 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Playwright 1.55 supports this image. ubuntu-latest moved to 26.04,
+    # causing installation to fail before the app was even checked.
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
