@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pandas as pd
@@ -19,7 +20,7 @@ def read_current_macro_observations(path: Path, now=None) -> pd.DataFrame:
     cutoff = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     if cutoff.tzinfo is None:
         cutoff = cutoff.tz_localize("UTC")
-    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=15) as connection:
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=15)) as connection:
         # Sort narrow row identifiers only: no historical JSON blobs enter the
         # window-function temporary table or Python until actually selected.
         frame = pd.read_sql_query(
