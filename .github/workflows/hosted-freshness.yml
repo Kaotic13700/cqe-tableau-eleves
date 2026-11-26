@@ -10,11 +10,14 @@ on:
       - 'hosted_*.py'
       - 'app_bundle.zip'
   schedule:
-    - cron: '11 */4 * * *'
+    # Community Cloud sleeps an app after 12 hours without a visit. A visit every
+    # two hours keeps the hosted collector running even if GitHub delays a run.
+    - cron: '11 */2 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: hosted-freshness
@@ -25,7 +28,7 @@ jobs:
     # Playwright 1.55 supports this image. ubuntu-latest moved to 26.04,
     # causing installation to fail before the app was even checked.
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,3 +40,10 @@ jobs:
         env:
           CQE_PUBLIC_URL: https://cqe-btc-eth-eleves.streamlit.app/
         run: python scripts/verify_hosted_freshness.py
+      - name: Keep this schedule enabled
+        # GitHub disables scheduled workflows after 60 days without repository
+        # activity. Re-enabling this workflow resets that timer without a commit.
+        if: always() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/hosted-freshness.yml/enable" || true

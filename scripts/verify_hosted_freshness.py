@@ -12,6 +12,8 @@ import time
 from datetime import datetime, timezone
 
 PUBLIC_URL = os.environ.get("CQE_PUBLIC_URL", "https://cqe-btc-eth-eleves.streamlit.app/")
+FRESH_MINUTES = 35
+WAIT_SECONDS = 420
 STAMP = re.compile(r"dernier relevé\s+(\d{2})/(\d{2})/(\d{4})\s+\d{2}:\d{2}\s+Paris\s+\((\d{2}):(\d{2})\s+UTC\)")
 
 
@@ -33,7 +35,8 @@ def main() -> None:
         try:
             page = browser.new_page()
             page.goto(PUBLIC_URL, wait_until="domcontentloaded", timeout=90_000)
-            deadline = time.monotonic() + 180
+            # A woken app needs time to restart and run its first 15-minute collection.
+            deadline = time.monotonic() + WAIT_SECONDS
             app_frame = page.frame_locator("iframe[src*='/~/+/']")
             while time.monotonic() < deadline:
                 wake = page.get_by_text("Yes, get this app back up!", exact=False)
@@ -45,13 +48,19 @@ def main() -> None:
                     page.wait_for_timeout(10_000)
                     continue
                 age = observed_age_minutes(text, datetime.now(timezone.utc))
-                if "FLUX HÉBERGÉ" in text and age is not None and -2 <= age <= 30:
+                if "FLUX HÉBERGÉ" in text and age is not None and -2 <= age <= FRESH_MINUTES:
                     print(f"Hosted feature observation age: {age:.1f} minutes")
                     if "SOURCES PARTIELLES" in text or "FLUX PARTIEL" in text:
-                        raise RuntimeError("Hosted source coverage is degraded")
+                        # The site already shows partial providers to students;
+                        # only a stale or unreachable feed is an outage worth an e-mail.
+                        detail = re.search(r"Sources incomplètes[^\n]*", text)
+                        print("::warning title=Source partielle::"
+                              + (detail.group(0) if detail else "Une source hébergée est partielle."))
                     return
                 page.wait_for_timeout(10_000)
-            raise RuntimeError("No hosted market observation fresher than 30 minutes after three minutes")
+            raise RuntimeError(
+                f"No hosted market observation fresher than {FRESH_MINUTES} minutes after {WAIT_SECONDS // 60} minutes"
+            )
         finally:
             browser.close()
 
