@@ -61,6 +61,10 @@ def _extract_bundle() -> str:
 
 
 bundle_digest = _extract_bundle()
+# Options OKX (Deribit refuse l'hébergeur) : appliqué avant le correctif macro,
+# qui adapte ensuite dashboard/app.py comme pour le paquet d'origine.
+from hosted_okx_options import install_okx_options_patch
+okx_patch_digest = install_okx_options_patch(RUNTIME, bundle_digest)
 from hosted_current_macro import install_hosted_memory_readers
 install_hosted_memory_readers(RUNTIME)
 # Retention is confined to the disposable hosted cache.
@@ -71,7 +75,7 @@ sys.path.insert(0, str(RUNTIME / "src"))
 # Community Cloud may update the archive without restarting its Python
 # process. Drop modules loaded from the previous archive exactly once per
 # digest so the new collector and chart code are imported from disk.
-runtime_revision = bundle_digest + ":hosted-memory-retention-v1"
+runtime_revision = bundle_digest + ":hosted-memory-retention-v1:okx-" + okx_patch_digest
 if os.environ.get("CQE_LOADED_BUNDLE_DIGEST") != runtime_revision:
     for module_name in list(sys.modules):
         if module_name == "crypto_quant_engine" or module_name.startswith("crypto_quant_engine."):
