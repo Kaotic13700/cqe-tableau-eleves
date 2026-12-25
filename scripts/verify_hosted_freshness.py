@@ -9,20 +9,25 @@ from __future__ import annotations
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 PUBLIC_URL = os.environ.get("CQE_PUBLIC_URL", "https://cqe-btc-eth-eleves.streamlit.app/")
 FRESH_MINUTES = 35
 WAIT_SECONDS = 420
-STAMP = re.compile(r"dernier relevé\s+(\d{2})/(\d{2})/(\d{4})\s+\d{2}:\d{2}\s+Paris\s+\((\d{2}):(\d{2})\s+UTC\)")
+STAMP = re.compile(r"dernier relevé\s+(\d{2})/(\d{2})/(\d{4})\s+(\d{2}):\d{2}\s+Paris\s+\((\d{2}):(\d{2})\s+UTC\)")
 
 
 def observed_age_minutes(text: str, now: datetime) -> float | None:
     match = STAMP.search(text)
     if not match:
         return None
-    day, month, year, hour, minute = map(int, match.groups())
+    day, month, year, paris_hour, hour, minute = map(int, match.groups())
     observed = datetime(year, month, day, hour, minute, tzinfo=timezone.utc)
+    # The page shows the date in Paris and the time in UTC. Just after midnight in
+    # Paris, it is still the day before in UTC: without this, every check between
+    # 22:00/23:00 and 00:15 UTC read a fresh row as one dated a day in the future.
+    if paris_hour < hour:
+        observed -= timedelta(days=1)
     return (now - observed).total_seconds() / 60.0
 
 
